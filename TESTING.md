@@ -12,7 +12,7 @@ relay (~250 ms).
 > for a quick test).
 
 ### Install (BOTH PCs)
-- **Easiest:** extract `BoplFix-v1.0.0.zip` into the game folder (the one with `BoplBattle.exe`).
+- **Easiest:** extract `BoplFix-v1.1.0.zip` into the game folder (the one with `BoplBattle.exe`).
   Right-click *Bopl Battle -> Manage -> Browse local files* to find it. Launch once.
 - **If you already have BepInEx:** drop `BoplFix.dll` into `BepInEx\plugins\`.
 
@@ -54,7 +54,36 @@ When you're done, set `VerboseLogging = false` again for quiet normal play. (The
 
 ---
 
-## B) Keybinding persistence (1 PC, keyboard)
+## B) Rooms (needs 2 PCs)
+
+Confirms two players who are **not Steam friends** can reach each other with a share code, and that
+nobody else can.
+
+> Both PCs need the mod. The two Steam accounts do **not** need to be friends - that's the point.
+
+Both PCs: **Play -> Play Online**. The room buttons sit under **Find Players**.
+
+1. **PC 1:** click **Create Room**. The Find Players banner becomes `ROOM KJT-DEK`, the line under the
+   buttons says the code was copied, and **Exit Room** appears. Log: `[Rooms] hosting room KJT-DEK ...`.
+2. **PC 2:** click **Join Room**, type the 6 letters (`Ctrl+V` if you can paste it across). The sixth
+   letter starts the search; the banner should become `IN ROOM KJT-DEK` and PC 1's player box should
+   appear in your lobby within a couple of seconds. Typing must **not** drop you into a character slot.
+3. **PC 1:** PC 2's box appears; the line under the buttons reads `2 of 4 players here`. Log:
+   `[Rooms] '<name>' presented the room code.` (that line is the guard accepting them).
+4. Both: take a slot and start a match as usual. Press **F8** to check the route while you're in there.
+5. **Wrong code:** on PC 2, click **Exit Room**, then **Join Room** and type a code you made up. It must
+   say *"no room ... - check the code"* under the buttons and leave you in the entry, ready to retype.
+6. **Close the room:** on PC 1, click **Exit Room**. PC 2 should drop back to the idle buttons within a
+   second or two.
+
+Things worth watching for during a longer session: after a match ends and everyone is back in the
+menus, the room should still accept a new joiner (the mod re-publishes the room every few seconds
+because the game keeps resetting the lobby to friends-only), and nobody you didn't invite should ever
+appear in the player list.
+
+---
+
+## C) Keybinding persistence (1 PC, keyboard)
 
 1. Launch, go to local/online play and join character-select with **keyboard/mouse**.
 2. Use the **rebind keys** option and set your controls to something non-default (e.g. swap jump).
@@ -70,7 +99,7 @@ The log shows `Saved custom keyboard/mouse keybindings: ...` when you finish a r
 
 ---
 
-## C) Default powerup persistence (1 PC)
+## D) Default powerup persistence (1 PC)
 
 1. In character-select, choose abilities/powerups different from the defaults, then ready up / play.
 2. Quit and relaunch.

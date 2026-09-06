@@ -5,8 +5,9 @@ fast **direct LAN / peer-to-peer** play and adds a few quality-of-life fixes.
 
 > **TL;DR:** Online matches - even two PCs in the same room - get forced through a distant Steam relay,
 > causing a constant ~250 ms ping and rubber-banding. This mod makes the game connect **directly**, so a
-> LAN game drops back to ~1 ms. It also remembers your **keybindings** and **default powerups** between
-> launches.
+> LAN game drops back to ~1 ms. It also adds **rooms** to the online lobby (share a 6-character code and
+> play with anyone, no Steam friendship and no server needed), and remembers your **keybindings** and
+> **default powerups** between launches.
 
 ---
 
@@ -15,12 +16,78 @@ fast **direct LAN / peer-to-peer** play and adds a few quality-of-life fixes.
 | Fix | What it does |
 | --- | --- |
 | **Direct LAN / P2P** | Restores direct (ICE) connections instead of relay-only, so peers on the same network connect directly (~1 ms instead of ~250 ms). The Steam relay stays as a fallback for normal internet play. |
+| **Rooms** | **Create Room** / **Join Room** buttons in the online lobby. Open a room, get a short share code; whoever types it joins you, without being on your Steam friends list and without any server. See [Rooms](#rooms). |
 | **Keybinding memory** | Remembers your custom **keyboard/mouse** keybindings across launches (the game normally forgets them every time). |
 | **Default powerup memory** | Remembers your last chosen abilities/powerups and pre-selects them next launch. |
 | **In-game net overlay** | Press **F8** in an online match to show each peer's live ping and whether the connection is **DIRECT (LAN)** or via **RELAY** - so you can see the fix working. |
 | **"Mod loaded" badge** | A small `+ BoplFix` badge above the main-menu version number, so it's obvious the mod is active. |
 
 Everything is toggleable in the config file, and all logging is **off by default**.
+
+---
+
+## Rooms
+
+Vanilla Bopl Battle has exactly two ways into an online game. One is a **Steam invite**: the main menu's
+*Invite Friend* button just opens the Steam friends overlay (`SteamFriends.OpenOverlay("friends")`) and
+you send the invite from there, against the lobby the game quietly created at startup - which is why it
+never looks like an in-game invite screen, and why it only reaches people on your friends list. The other
+is the **Find Players** matchmaking button, which pairs you with whoever happens to be searching at that
+moment. There is no way to say *"play with this specific person"* unless they are on your friends list.
+
+Rooms are that missing third option, with **no server anywhere** and nothing to sign up for.
+
+The buttons live in the online lobby (**Play -> Play Online**), right under **Find Players**:
+
+**Host:** click **Create Room**. The *Find Players* banner becomes **ROOM KJT-DEK**, the code is already
+on your clipboard, and an **Exit Room** button appears. Send the code to whoever you want to play with;
+clicking the banner copies it again. The line underneath counts the players in the room, `2 of 4`.
+
+**Join:** click **Join Room**, then type the code (or **Ctrl+V** to paste it). The sixth letter joins you
+- no Enter needed. The banner becomes **IN ROOM KJT-DEK** and you take a slot as usual. A wrong code says
+so under the buttons and lets you type again; **Delete** clears, **Cancel** backs out.
+
+Codes are **6 letters, no digits**, and not case sensitive, so you can read one out as "all letters" with
+nothing to mistake for a number (the game's font draws `Z` and `2` almost identically). `I`, `O` and `L`
+are left out because they read as `1` and `0` in that font, and `W` and `S` because those keys steer a
+keyboard player's character box in the screen where you type the code. That leaves 21 letters, so about
+86 million codes.
+
+**Two rooms can't end up sharing a code.** Nothing coordinates the hosts, so before publishing yours the
+mod asks Steam whether that code is already in use and draws another if it is. If two hosts somehow claim
+one in the same instant, a joiner who finds both refuses rather than guessing, and tells you to ask for a
+new code - guessing would drop you into a stranger's game, and their room would accept you, because the
+code really does match.
+
+### How it works, and why no server is needed
+
+Steam's own matchmaking backend does the lookup. When you open a room your Steam lobby is published with a
+**hash** of the code attached; a joiner hashes the code they were given and asks Steam for the one lobby
+carrying that hash. A wrong or unknown code simply finds nothing: there is no room to connect to, and no
+server of ours in the middle. The code itself is only published *inside* the lobby, never in Steam's
+searchable index, so nobody can scrape a list of working codes.
+
+A room lobby has to be public for that search to reach it, which in principle also puts it in front of
+someone else's matchmaking sweep. Four guards keep the room private in practice: the lobby is tagged so it
+fails the game's close-range matchmaking filter; lobby-merge requests are ignored while a room is active;
+the **Find Players** button is disabled while your own room is open (it would set the lobby back to
+friends-only and strand everyone holding the code); and anyone in the room who neither arrived with the
+code nor is a Steam friend is removed a few seconds later (turn that off with
+`KickUninvitedPlayers = false`).
+
+That last one can't be instant, and the reason is worth stating: Steam gives a joiner no way to present
+anything *before* they are in the lobby, so "arrived without the code" and "hasn't answered yet" look
+identical for one network round trip, and only the absence of an answer separates them. Absence is only
+observable by waiting. So the wait is made as short as that round trip allows rather than padded: the
+joiner publishes the moment it enters (`OnLobbyEntered`), the host accepts the moment Steam delivers it
+(`OnLobbyMemberDataChanged`), and the clock starts at the real join instant (`OnLobbyMemberJoined`) - all
+events, no polling. The remaining deadline is only a backstop for someone who never answers at all.
+
+One honest limit: Steam has no host-side eject for lobby members, so a kick is a request the other
+client honours (the game's own kick button works the same way). It removes the accidental visitor, which
+is the case that actually happens; it is not armour against someone who modified their game to ignore it.
+
+Both players need BoplFix installed. Steam invites keep working exactly as before while a room is open.
 
 ---
 
@@ -55,9 +122,10 @@ on the LAN.
 
 - Bopl Battle (Steam) on Windows (64-bit), launched through Steam at least once (so `steamwebrtc64.dll`
   exists in your Steam client folder - the mod copies it from there).
-- For the **LAN fix**, *both* players must install the mod - direct (ICE) connections require both peers
-  to have a working ICE engine and to offer their addresses. (The other fixes are local and don't require
-  the other player to have the mod.)
+- For the **LAN fix** and for **rooms**, *both* players must install the mod - direct (ICE) connections
+  require both peers to have a working ICE engine and to offer their addresses, and a room code is only
+  understood by a modded client. (The other fixes are local and don't require the other player to have
+  the mod.)
 - Two different Steam accounts (you can't run one account on two PCs at once).
 
 ---
@@ -80,7 +148,7 @@ requests administrator rights (UAC). Close the game first if it's open.
 1. Close Bopl Battle.
 2. Open the game folder: in Steam, right-click **Bopl Battle -> Manage -> Browse local files**
    (the folder containing `BoplBattle.exe`).
-3. Extract everything from **`BoplFix-v1.0.0.zip`** into that folder. When done, `winhttp.dll` and a
+3. Extract everything from **`BoplFix-v1.1.0.zip`** into that folder. When done, `winhttp.dll` and a
    `BepInEx` folder sit next to `BoplBattle.exe`.
 4. Launch the game once. Done.
 
@@ -120,6 +188,10 @@ After the first launch, settings are at `BepInEx\config\com.boplfix.cfg`:
 EnableDirectP2P = true        # the LAN fix (copy ICE engine + enable ICE)
 PreferDirectOverRelay = true  # bias toward the fast direct route
 StunServerList = stun.l.google.com:19302,stun1.l.google.com:19302  # activates ICE candidate gathering
+
+[Rooms]
+EnableRooms = true            # Create Room / Join Room buttons in the online lobby
+KickUninvitedPlayers = true   # while hosting, remove anyone who didn't arrive with the code
 
 [QualityOfLife]
 SaveKeybindings = true        # remember keyboard/mouse binds
@@ -187,6 +259,16 @@ The mod targets `netstandard2.1` and references BepInEx, 0Harmony, and the game'
   folder if it isn't already there, so Steam's networking can load the ICE engine. Then a Harmony postfix
   on `Steamworks.SteamClient.Init` sets the global config values `P2P_Transport_ICE_Enable = 0x7fffffff`,
   `P2P_Transport_ICE_Penalty = 0`, and `P2P_STUN_ServerList` via the Facepunch wrapper.
+- **Rooms** - The host's Steam lobby gets `SetPublic()` plus a `bfroom` key holding a truncated SHA-1 of
+  the code; the joiner runs a `SteamMatchmaking.LobbyList` query filtered on that same hash
+  (`FilterDistanceWorldwide`), joins the lobby it returns, and takes over from the game's own join path
+  (assigning `currentLobby` and invoking `OnLobbyEnteredCallback` so the P2P connections get built).
+  The plaintext code lives in `bfcode`, which only lobby members can read; a joiner echoes it back as
+  lobby *member* data, which is how the host distinguishes a room member from a stranger. The tags are
+  re-published every few seconds because the game resets the lobby to friends-only around matches. The
+  buttons are clones of the game's own *Find Players* banner (same sprite, font and hover colours) built
+  in a postfix on `CharacterSelectHandler_online.Start`, with `CallOnHover`/`LocalizedText` stripped and
+  a small pointer handler of ours attached.
 - **Keybindings** - Saved as `InputControl.path` strings (PlayerPrefs) when a rebind completes
   (`KeyBindButton.UpdateKeybind`), and re-applied for keyboard players in `InputUpdater.Init` if they
   haven't rebound this session.

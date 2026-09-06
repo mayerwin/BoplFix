@@ -31,7 +31,7 @@ namespace BoplLanFix
     {
         public const string Guid = "com.boplfix";
         public const string Name = "Bopl Battle Fixes";
-        public const string Version = "1.0.3";
+        public const string Version = "1.1.0";
 
         // Steam config value ids (from steamnetworkingtypes.h). Facepunch's bundled
         // NetConfig enum doesn't include these, so we use the raw ids via reflection.
@@ -55,6 +55,8 @@ namespace BoplLanFix
         private ConfigEntry<bool> _saveDefaultPowerups;
         private ConfigEntry<string> _stunServers;
         private ConfigEntry<bool> _showNetOverlay;
+        private ConfigEntry<bool> _rooms;
+        private ConfigEntry<bool> _roomGuard;
         private ConfigEntry<bool> _showBadge;
         private ConfigEntry<int> _badgeSizePercent;
         private ConfigEntry<string> _badgeColorHex;
@@ -66,6 +68,9 @@ namespace BoplLanFix
         internal static bool ShowBadge = true;
         internal static int BadgeSizePercent = 24;
         internal static string BadgeColorHex = "1B5E20";
+
+        // Rooms (share-code online play).
+        internal static bool RoomsEnabled = true;
 
         // In-game net overlay state.
         internal static bool ShowNetOverlay;
@@ -116,6 +121,17 @@ namespace BoplLanFix
                 + "or via RELAY. Off by default; press F8 during an online match to toggle it on.");
             ShowNetOverlay = _showNetOverlay.Value;
 
+            _rooms = Config.Bind("Rooms", "EnableRooms", true,
+                "Rooms: host a game that anyone can join with a short share code, without being Steam friends "
+                + "and without a server. Adds Create Room / Join Room buttons under Find Players in the online "
+                + "lobby. Vanilla can only put you with a friend (invite) or with whoever is searching (Find "
+                + "Players); a room is how you play with a specific person who isn't on your friends list.");
+            _roomGuard = Config.Bind("Rooms", "KickUninvitedPlayers", true,
+                "While you host a room, remove anyone who neither entered with the room code nor is a Steam friend, "
+                + "after a few seconds' grace (proof of membership can only arrive once someone is already in the "
+                + "lobby). This is what stops a stranger's matchmaking search from wandering into your room. Turn "
+                + "it off only if you want your room lobby to behave like a normal public lobby.");
+
             _showBadge = Config.Bind("Badge", "ShowBadge", true,
                 "Show the '+ BoplFix' badge under the main-menu version number.");
             _badgeSizePercent = Config.Bind("Badge", "BadgeSizePercent", 24,
@@ -125,6 +141,9 @@ namespace BoplLanFix
             ShowBadge = _showBadge.Value;
             BadgeSizePercent = Mathf.Clamp(_badgeSizePercent.Value, 5, 100);
             BadgeColorHex = SanitizeHex(_badgeColorHex.Value);
+
+            RoomsEnabled = _rooms.Value;
+            RoomManager.GuardEnabled = _roomGuard.Value;
 
             var harmony = new Harmony(Guid);
 
@@ -146,10 +165,22 @@ namespace BoplLanFix
             // Cosmetic: "+ BoplFix" badge under the main-menu version number.
             TryPatch(harmony, typeof(PrintText_Version_Patch), enabled: true);
 
+            // Rooms: the buttons in the online lobby, plus two guards - stop a matchmaking sweep from
+            // dragging our room into someone else's lobby, and stop Find Players from dismantling an
+            // open room.
+            TryPatch(harmony, typeof(CharacterSelect_Start_Patch), _rooms.Value);
+            TryPatch(harmony, typeof(CharacterSelect_Update_Patch), _rooms.Value);
+            TryPatch(harmony, typeof(CharSelectClickToJoin_LateUpdate_Patch), _rooms.Value);
+            TryPatch(harmony, typeof(AnimateInOutUI_AnimateOut_Patch), _rooms.Value);
+            TryPatch(harmony, typeof(SteamManager_ChatMessage_Patch), _rooms.Value);
+            TryPatch(harmony, typeof(CharacterSelect_TryFindPlayers_Patch), _rooms.Value);
+
             // Drives our per-frame work (overlay/F8/route-log), since the plugin's own Update isn't ticked.
             TryPatch(harmony, typeof(SteamManager_Update_Patch), enabled: true);
 
             Log.LogInfo($"{Name} v{Version} loaded. Will patch Steam P2P transport after Steam init.");
+            if (RoomsEnabled)
+                Log.LogInfo("Rooms are on: Create Room / Join Room buttons appear under Find Players in the online lobby.");
         }
 
         private static void TryPatch(Harmony harmony, Type patchClass, bool enabled)
@@ -269,6 +300,11 @@ namespace BoplLanFix
                     _statusTimer = 0f;
                     DumpConnectionStatus();
                 }
+            }
+
+            if (RoomsEnabled)
+            {
+                try { RoomManager.Tick(); } catch (Exception e) { Log.LogDebug("Rooms tick: " + e.Message); }
             }
 
             // F8 toggles the net overlay (new Input System, so it works even if legacy input is off).
