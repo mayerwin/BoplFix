@@ -99,4 +99,8 @@ if ((Test-Path $bundle) -and (Test-Path $iexpress)) {
     Write-Host "Skipped installer (need the bundle zip in dist and IExpress on Windows)."
 }
 
+# Your own last step, if you want one (copying the installer somewhere...): build.local.ps1, which git ignores.
+$localStep = Join-Path $repo "build.local.ps1"
+if (Test-Path $localStep) { & $localStep -Dist $dist }
+
 Write-Host "Done. Release artifacts are in dist\ : BoplFix-Installer.exe, $zipName, BoplFix.dll"

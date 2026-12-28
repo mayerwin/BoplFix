@@ -14,6 +14,8 @@
     <DebugType>portable</DebugType>
     <!-- No folder names of the PC that built it in the DLL. -->
     <PathMap>$(MSBuildProjectDirectory)=/BoplFix</PathMap>
+    <!-- The same code gives the same DLL, whatever the commit: the lobby compares the players' builds. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <NoWarn>$(NoWarn);NU1701;CS0436</NoWarn>
 
     <!-- Paths to the game's managed assemblies and BepInEx core. Override on the CLI with

@@ -4,6 +4,7 @@ bin/
 obj/
 .vs/
 *.user
+*.local.ps1
 dist/
 
 # NuGet
