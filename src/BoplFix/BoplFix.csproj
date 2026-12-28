@@ -12,6 +12,8 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <DebugType>portable</DebugType>
+    <!-- No folder names of the PC that built it in the DLL. -->
+    <PathMap>$(MSBuildProjectDirectory)=/BoplFix</PathMap>
     <NoWarn>$(NoWarn);NU1701;CS0436</NoWarn>
 
     <!-- Paths to the game's managed assemblies and BepInEx core. Override on the CLI with

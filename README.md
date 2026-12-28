@@ -27,6 +27,9 @@ fast **direct LAN / peer-to-peer** play and adds a few quality-of-life fixes.
 
 Everything is toggleable in the config file, and all logging is **off by default**.
 
+Want to change the rules (player size, speed, gravity, ability recharge) or play with more than 4? That is
+[BoplUnbound](https://github.com/mayerwin/BoplUnbound), made to go with this mod.
+
 ---
 
 ## Rooms
