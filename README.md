@@ -6,8 +6,9 @@ fast **direct LAN / peer-to-peer** play and adds a few quality-of-life fixes.
 > **TL;DR:** Online matches - even two PCs in the same room - get forced through a distant Steam relay,
 > causing a constant ~250 ms ping and rubber-banding. This mod makes the game connect **directly**, so a
 > LAN game drops back to ~1 ms. It also adds **rooms** to the online lobby (share a 6-character code and
-> play with anyone, no Steam friendship and no server needed), and remembers your **keybindings** and
-> **default powerups** between launches.
+> play with anyone, no Steam friendship and no server needed), **corrects desyncs** (scores and positions that no
+> longer agree, usually because of another mod), and remembers your **keybindings** and **default powerups**
+> between launches.
 
 ---
 
@@ -17,9 +18,11 @@ fast **direct LAN / peer-to-peer** play and adds a few quality-of-life fixes.
 | --- | --- |
 | **Direct LAN / P2P** | Restores direct (ICE) connections instead of relay-only, so peers on the same network connect directly (~1 ms instead of ~250 ms). The Steam relay stays as a fallback for normal internet play. |
 | **Rooms** | **Create Room** / **Join Room** buttons in the online lobby. Open a room, get a short share code; whoever types it joins you, without being on your Steam friends list and without any server. See [Rooms](#rooms). |
+| **Desync correction** | When the players' screens no longer agree (typically because of another mod), puts scores, positions, cooldowns and platforms right again, within a fraction of a second. Does nothing as long as everybody agrees. See [Desync correction](#desync-correction). |
+| **Different mods warning** | Says in the online lobby when another player doesn't have the same mods, or not the same version of one: the usual reason for a desync. |
 | **Keybinding memory** | Remembers your custom **keyboard/mouse** keybindings across launches (the game normally forgets them every time). |
 | **Default powerup memory** | Remembers your last chosen abilities/powerups and pre-selects them next launch. |
-| **In-game net overlay** | Press **F8** in an online match to show each peer's live ping and whether the connection is **DIRECT (LAN)** or via **RELAY** - so you can see the fix working. |
+| **In-game net overlay** | Press **F8** in an online match to show each peer's live ping and whether the connection is **DIRECT (LAN)** or via **RELAY** - so you can see the fix working. Also whether the match is in sync, and how often it was corrected. |
 | **"Mod loaded" badge** | A small `+ BoplFix` badge above the main-menu version number, so it's obvious the mod is active. |
 
 Everything is toggleable in the config file, and all logging is **off by default**.
@@ -91,6 +94,33 @@ Both players need BoplFix installed. Steam invites keep working exactly as befor
 
 ---
 
+## Desync correction
+
+Bopl Battle only sends button presses. Every PC works out the whole match from them by itself, and nothing ever
+checks that they come to the same result. The game itself is careful about that. A mod that isn't, or two different
+builds of the same mod, makes two PCs drift apart, for good: slimes stand elsewhere, somebody dies on one screen only,
+and the scores part ways.
+
+With BoplFix on both sides:
+
+1. Four times a second, the host of the lobby sends a fingerprint of the match (24 bytes). Every other PC compares it
+   with its own fingerprint of the same moment.
+2. **If they match, that's all.** Nothing is changed, delayed or waited for.
+3. If they don't, that PC asks the host for the full picture: scores, who is alive, positions and speeds, cooldowns,
+   platforms, the random number generator. It puts it in place at exactly the moment it was taken. From there on, both
+   simulate the same match again.
+
+The correction is visible as a slime jumping to where it is on the host's screen, and costs that PC a few very short
+waits. If the other mod keeps disturbing the match, the corrections go on for as long as it does.
+
+What it can't do: objects made by another mod (its bullets, its effects) aren't part of the picture, only what they do to
+players and platforms. The real cure is the same version of the same mods on every PC, and that is what the **warning in
+the lobby** is for.
+
+The host needs BoplFix, and so does every player to be corrected. A player without it plays on as before.
+
+---
+
 ## Why LAN was broken (root cause)
 
 Bopl Battle uses Steam's modern `SteamNetworkingSockets` P2P API (`CreateRelaySocket` / `ConnectRelay`).
@@ -148,7 +178,7 @@ requests administrator rights (UAC). Close the game first if it's open.
 1. Close Bopl Battle.
 2. Open the game folder: in Steam, right-click **Bopl Battle -> Manage -> Browse local files**
    (the folder containing `BoplBattle.exe`).
-3. Extract everything from **`BoplFix-v1.1.0.zip`** into that folder. When done, `winhttp.dll` and a
+3. Extract everything from **`BoplFix-v1.2.0.zip`** into that folder. When done, `winhttp.dll` and a
    `BepInEx` folder sit next to `BoplBattle.exe`.
 4. Launch the game once. Done.
 
@@ -193,6 +223,10 @@ StunServerList = stun.l.google.com:19302,stun1.l.google.com:19302  # activates I
 EnableRooms = true            # Create Room / Join Room buttons in the online lobby
 KickUninvitedPlayers = true   # while hosting, remove anyone who didn't arrive with the code
 
+[Sync]
+FixDesyncs = true             # compare with the host four times a second, correct when they differ
+WarnDifferentMods = true      # say in the lobby when somebody has other mods, or other versions
+
 [QualityOfLife]
 SaveKeybindings = true        # remember keyboard/mouse binds
 SaveDefaultPowerups = true    # remember chosen abilities
@@ -203,7 +237,7 @@ BadgeSizePercent = 24         # badge size as a % of the version number
 BadgeColorHex = 1B5E20        # badge colour (hex RGB, no '#'); e.g. 0A4DA0 blue, B5530A orange
 
 [Diagnostics]
-ShowNetOverlay = false        # in-game ping + DIRECT/RELAY overlay; press F8 in a match to toggle
+ShowNetOverlay = false        # in-game ping + DIRECT/RELAY + sync overlay; press F8 in a match to toggle
 VerboseLogging = false        # troubleshooting only - see below
 ```
 
@@ -269,6 +303,11 @@ The mod targets `netstandard2.1` and references BepInEx, 0Harmony, and the game'
   buttons are clones of the game's own *Find Players* banner (same sprite, font and hover colours) built
   in a postfix on `CharacterSelectHandler_online.Start`, with `CallOnHover`/`LocalizedText` stripped and
   a small pointer handler of ours attached.
+- **Desync correction** - `GameSnapshot` writes the state of the match as the game's own fixed-point numbers, so two PCs
+  in sync write identical bytes; `DesyncGuard` compares hashes of them every 15 ticks and puts the host's snapshot in
+  place when they differ, holding the simulation at that tick until it is in, the way the game holds it when button
+  presses are late. `PeerLink` carries it over the game's own connections, in messages of sizes the game ignores, and only
+  to players who said they have BoplFix.
 - **Keybindings** - Saved as `InputControl.path` strings (PlayerPrefs) when a rebind completes
   (`KeyBindButton.UpdateKeybind`), and re-applied for keyboard players in `InputUpdater.Init` if they
   haven't rebound this session.
@@ -291,6 +330,8 @@ first and in isolation, so a failure in any other patch can never disable it.
   `steamwebrtc64.dll` into the game folder to enable direct connections.)
 - The LAN fix only changes how packets are *routed*, not their contents - safe for the deterministic
   lockstep netcode (no desyncs).
+- Desync correction only ever changes a PC whose match already differs from the host's. If it runs into an error, it
+  switches itself off and the match goes on.
 - Keybindings and powerup defaults are local UI state and are never sent over the network.
 
 ---

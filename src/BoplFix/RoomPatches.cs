@@ -31,20 +31,6 @@ namespace BoplLanFix
         }
     }
 
-    /// <summary>
-    /// "Find Players" and a room cannot both own the lobby. Matchmaking sets the lobby back to
-    /// friends-only and will happily move you into a stranger's lobby or pull strangers into yours -
-    /// either way the room is gone and everyone holding the code is stranded. So while a room is
-    /// open the button does nothing but say so.
-    ///
-    /// The game *intends* to keep modded clients out of matchmaking (CheckForMods, and
-    /// SteamManager.UpdateLobbyPublicFlag ejecting you with "please disable your mods"), but that
-    /// check never fires here: it looks up a GameObject named "BepInEx_Manager", and no such object
-    /// exists at runtime in this game - the object that hosted our plugin is already gone by the time
-    /// the menus load, which is also why this mod drives its per-frame work off SteamManager.Update
-    /// instead of its own Update(). Measured: GameObject.Find("BepInEx_Manager") is null and
-    /// hasMods stays false. So matchmaking really is available to us, and really can clobber a room.
-    /// </summary>
     /// <summary>Builds the room buttons once the online character-select screen exists.</summary>
     [HarmonyPatch(typeof(CharacterSelectHandler_online), "Start")]
     internal static class CharacterSelect_Start_Patch
@@ -94,6 +80,20 @@ namespace BoplLanFix
         }
     }
 
+    /// <summary>
+    /// "Find Players" and a room cannot both own the lobby. Matchmaking sets the lobby back to
+    /// friends-only and will happily move you into a stranger's lobby or pull strangers into yours -
+    /// either way the room is gone and everyone holding the code is stranded. So while a room is
+    /// open the button does nothing but say so.
+    ///
+    /// The game *intends* to keep modded clients out of matchmaking (CheckForMods, and
+    /// SteamManager.UpdateLobbyPublicFlag ejecting you with "please disable your mods"), but that
+    /// check never fires here: it looks up a GameObject named "BepInEx_Manager", and no such object
+    /// exists at runtime in this game - the object that hosted our plugin is already gone by the time
+    /// the menus load, which is also why this mod drives its per-frame work off SteamManager.Update
+    /// instead of its own Update(). Measured: GameObject.Find("BepInEx_Manager") is null and
+    /// hasMods stays false. So matchmaking really is available to us, and really can clobber a room.
+    /// </summary>
     [HarmonyPatch(typeof(CharacterSelectHandler_online), nameof(CharacterSelectHandler_online.TryFindPlayers))]
     internal static class CharacterSelect_TryFindPlayers_Patch
     {

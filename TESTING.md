@@ -12,7 +12,7 @@ relay (~250 ms).
 > for a quick test).
 
 ### Install (BOTH PCs)
-- **Easiest:** extract `BoplFix-v1.1.0.zip` into the game folder (the one with `BoplBattle.exe`).
+- **Easiest:** extract `BoplFix-v1.2.0.zip` into the game folder (the one with `BoplBattle.exe`).
   Right-click *Bopl Battle -> Manage -> Browse local files* to find it. Launch once.
 - **If you already have BepInEx:** drop `BoplFix.dll` into `BepInEx\plugins\`.
 
@@ -109,3 +109,14 @@ Set `SaveDefaultPowerups = false` in the config to disable.
 
 > If the game's ability list/order ever changes in a future update, a saved index could map to a
 > different ability; just re-pick once and it re-saves.
+
+---
+
+## E) Desync correction
+
+**Automatically, on one PC:** [tests/bench](tests/bench/README.md) runs several copies of the game against each other and
+can disturb one of them on purpose (`--fault move,score,kill,platform,drift,speed,rng`). Without a fault, a run must end with
+`ALWAYS IN SYNC` and no corrections; with one, every round must end with `final score same`.
+
+**With 2 PCs:** press **F8** in an online match. `sync: OK` means that the two agree. With a different version of another mod
+on each PC, the lobby shows a warning, and the overlay counts the corrections.

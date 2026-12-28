@@ -37,6 +37,7 @@ namespace BoplLanFix
         private static AnimationCurve _curve;
 
         private static RoomButton _create, _join, _exit, _cancel, _banner;
+        private static RoomButton[] _buttons = Array.Empty<RoomButton>();
         private static TextMeshProUGUI _hint;
         private static RectTransform _hintRt;
         private static Vector2 _hintPos;
@@ -53,6 +54,7 @@ namespace BoplLanFix
         private static string _entry = "";
         private static char _placeholder = '_';
         private static float _slideTime;
+        private static float _slideDuration = 1f;
         private static bool _leaving;
         private static float _copiedFlash;
         private static bool _wasHosting;
@@ -72,6 +74,9 @@ namespace BoplLanFix
                 _startHeight = anim != null ? anim.startHeight : 1000f;
                 _endHeight = anim != null ? anim.endHeight : -1000f;
                 _curve = anim != null ? anim.animate01 : AnimationCurve.Linear(0f, 0f, 1f, 1f);
+
+                _slideDuration = _curve != null && _curve.length > 0 ? _curve[_curve.length - 1].time : 1f;
+                if (_slideDuration <= 0f) _slideDuration = 1f;
 
                 // The banner's Awake may have parked it at startHeight for its slide-in; recover the
                 // resting position from the serialized value the animator remembers.
@@ -94,6 +99,7 @@ namespace BoplLanFix
                     new Vector2(_originalPos.x, row2Y), SmallScale, OnCancelClicked);
                 _banner = CloneBanner("BoplFix_RoomBanner", "", _originalPos, 1f, OnBannerClicked);
                 _banner.Label.enableWordWrapping = true;
+                _buttons = new[] { _create, _join, _exit, _cancel, _banner };
 
                 _hint = CloneHint(handler);
                 _hintPos = new Vector2(_originalPos.x, row2Y - bannerH * SmallScale - 18f);
@@ -265,7 +271,7 @@ namespace BoplLanFix
             // ours; mirror it so the clones never end up in a different face.
             var src = _handler.findPlayersText;
             if (src == null || src.font == null) return;
-            foreach (var b in new[] { _create, _join, _exit, _cancel, _banner })
+            foreach (var b in _buttons)
             {
                 if (b == null || b.Label == null) continue;
                 b.Label.font = src.font;
@@ -279,14 +285,13 @@ namespace BoplLanFix
         // when the player backs out of the screen.
         private static void Slide()
         {
-            float duration = 1f;
-            try { duration = _curve.keys.Length > 0 ? _curve.keys[_curve.keys.Length - 1].time : 1f; } catch { }
-            if (duration <= 0f) duration = 1f;
+            if (_slideTime > _slideDuration) return;   // arrived
             _slideTime += Time.deltaTime;
+            float duration = _slideDuration;
             float t = Mathf.Clamp01(_slideTime / duration);
             float k = _curve.Evaluate(t * duration);
 
-            foreach (var b in new[] { _create, _join, _exit, _cancel, _banner })
+            foreach (var b in _buttons)
             {
                 if (b == null) continue;
                 var rt = b.GetComponent<RectTransform>();

@@ -31,7 +31,7 @@ namespace BoplLanFix
     {
         public const string Guid = "com.boplfix";
         public const string Name = "Bopl Battle Fixes";
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.0";
 
         // Steam config value ids (from steamnetworkingtypes.h). Facepunch's bundled
         // NetConfig enum doesn't include these, so we use the raw ids via reflection.
@@ -57,6 +57,8 @@ namespace BoplLanFix
         private ConfigEntry<bool> _showNetOverlay;
         private ConfigEntry<bool> _rooms;
         private ConfigEntry<bool> _roomGuard;
+        private ConfigEntry<bool> _fixDesyncs;
+        private ConfigEntry<bool> _warnDifferentMods;
         private ConfigEntry<bool> _showBadge;
         private ConfigEntry<int> _badgeSizePercent;
         private ConfigEntry<string> _badgeColorHex;
@@ -132,6 +134,14 @@ namespace BoplLanFix
                 + "lobby). This is what stops a stranger's matchmaking search from wandering into your room. Turn "
                 + "it off only if you want your room lobby to behave like a normal public lobby.");
 
+            _fixDesyncs = Config.Bind("Sync", "FixDesyncs", true,
+                "Notice when this PC and the host of an online match no longer agree (another mod misbehaving, or not the "
+                + "same build of it on every PC) and put it right: scores, who is alive, positions, cooldowns, platforms. "
+                + "The lobby's owner is the reference and needs BoplFix too. While everybody agrees it only sends 24 bytes "
+                + "four times a second, and changes nothing.");
+            _warnDifferentMods = Config.Bind("Sync", "WarnDifferentMods", true,
+                "Say so in the online lobby when another player doesn't have the same mods, or not the same version of one.");
+
             _showBadge = Config.Bind("Badge", "ShowBadge", true,
                 "Show the '+ BoplFix' badge under the main-menu version number.");
             _badgeSizePercent = Config.Bind("Badge", "BadgeSizePercent", 24,
@@ -175,6 +185,16 @@ namespace BoplLanFix
             TryPatch(harmony, typeof(SteamManager_ChatMessage_Patch), _rooms.Value);
             TryPatch(harmony, typeof(CharacterSelect_TryFindPlayers_Patch), _rooms.Value);
 
+            // Players of an online match staying in the same match. All of it or none of it.
+            DesyncGuard.Enabled = _fixDesyncs.Value;
+            bool link = TryPatch(harmony, typeof(SteamSocket_OnMessage_Patch), _fixDesyncs.Value || _warnDifferentMods.Value);
+            DesyncGuard.Enabled = link
+                && TryPatch(harmony, typeof(Updater_ReInit_Patch), _fixDesyncs.Value)
+                && TryPatch(harmony, typeof(Host_Update_Patch), _fixDesyncs.Value)
+                && TryPatch(harmony, typeof(Updater_TickSimulation_Patch), _fixDesyncs.Value);
+            _linkEnabled = link;
+            TryPatch(harmony, typeof(ModWarning), link && _warnDifferentMods.Value);
+
             // Drives our per-frame work (overlay/F8/route-log), since the plugin's own Update isn't ticked.
             TryPatch(harmony, typeof(SteamManager_Update_Patch), enabled: true);
 
@@ -183,15 +203,16 @@ namespace BoplLanFix
                 Log.LogInfo("Rooms are on: Create Room / Join Room buttons appear under Find Players in the online lobby.");
         }
 
-        private static void TryPatch(Harmony harmony, Type patchClass, bool enabled)
+        private static bool TryPatch(Harmony harmony, Type patchClass, bool enabled)
         {
-            if (!enabled) { Log.LogInfo($"Skipping {patchClass.Name} (disabled in config)."); return; }
+            if (!enabled) { Log.LogInfo($"Skipping {patchClass.Name} (disabled in config)."); return false; }
             try
             {
                 harmony.CreateClassProcessor(patchClass).Patch();
                 Log.LogInfo($"Applied {patchClass.Name}.");
+                return true;
             }
-            catch (Exception e) { Log.LogError($"Failed to apply optional patch {patchClass.Name} (LAN fix unaffected): " + e); }
+            catch (Exception e) { Log.LogError($"Failed to apply optional patch {patchClass.Name} (LAN fix unaffected): " + e); return false; }
         }
 
         private static string SanitizeHex(string hex)
@@ -274,6 +295,7 @@ namespace BoplLanFix
             catch (Exception e) { Log?.LogError("ApplyNetworkConfig (from Init postfix) failed: " + e); }
         }
 
+        private bool _linkEnabled;
         private OverlayDrawer _overlayDrawer;
 
         /// <summary>
@@ -307,6 +329,12 @@ namespace BoplLanFix
                 try { RoomManager.Tick(); } catch (Exception e) { Log.LogDebug("Rooms tick: " + e.Message); }
             }
 
+            if (_linkEnabled)
+            {
+                try { PeerLink.Tick(); }
+                catch (Exception e) { _linkEnabled = false; Log.LogError("PeerLink: " + e); }
+            }
+
             // F8 toggles the net overlay (new Input System, so it works even if legacy input is off).
             try
             {
@@ -315,9 +343,9 @@ namespace BoplLanFix
             }
             catch { }
 
-            // Refresh per-peer ping/route a few times a second (DetailedStatus allocates, so not every
-            // frame). Done whenever connected - not only when the overlay is visible - so the ping-bug
-            // fix also applies to the lobby/Play-Online ping readout.
+            // Refresh per-peer ping/route a few times a second, only while the overlay shows them
+            // (DetailedStatus and the parsing allocate).
+            if (!ShowNetOverlay) { _overlayTimer = 0.5f; return; }
             _overlayTimer += Time.unscaledDeltaTime;
             if (_overlayTimer >= 0.5f) { _overlayTimer = 0f; UpdatePeerStatus(); }
         }
@@ -333,7 +361,6 @@ namespace BoplLanFix
         }
 
         // Refreshes each peer's ping + route from the connection's real Steam status, for the F8 overlay.
-        // Runs whenever connected.
         private void UpdatePeerStatus()
         {
             try
@@ -358,6 +385,12 @@ namespace BoplLanFix
                         string pingStr = pingMs >= 0 ? $"{pingMs,4} ms" : "  -- ms";
                         lines.Add($"{Trim(c.steamName)}:  {pingStr}   {route}");
                     }
+                }
+                if (lines.Count > 0)
+                {
+                    string sync = DesyncGuard.Status();
+                    if (sync != null) lines.Add(sync);
+                    lines.AddRange(PeerLink.Differences);
                 }
                 _overlayLines = lines.ToArray();
             }
@@ -395,7 +428,9 @@ namespace BoplLanFix
             }
 
             int n = _overlayLines.Length;
-            float w = 320f, h = 26f + Mathf.Max(1, n) * 20f;
+            float w = 320f;
+            for (int i = 0; i < n; i++) w = Mathf.Max(w, _overlayStyle.CalcSize(new GUIContent(_overlayLines[i])).x + 24f);
+            float h = 26f + Mathf.Max(1, n) * 20f;
             var box = new Rect(10, 10, w, h);
             var prev = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.55f);

@@ -222,6 +222,18 @@ namespace BoplLanFix
                     return;
                 }
 
+                // Players on different game versions can't play together; the game's own JoinLobby refuses that too.
+                string version = SafeGetData(target, "version");
+                if (version != Constants.version)
+                {
+                    try { target.Leave(); } catch { }
+                    Active = false;
+                    _passPresented = null;
+                    Status = "that room runs game version " + (version == "" ? "?" : version) + ", yours is " + Constants.version;
+                    Plugin.Log.LogWarning("[Rooms] left room " + Pretty(code) + ": " + Status);
+                    return;
+                }
+
                 // Mirror what the game's own JoinLobby does after a successful join.
                 Lobby previous = mgr.currentLobby;
                 mgr.currentLobby = target;
@@ -499,47 +511,22 @@ namespace BoplLanFix
             try { int m = SteamManager.instance.currentLobby.MaxMembers; return m > 0 ? m : 4; } catch { return 4; }
         }
 
-        internal static List<string> MemberLines()
-        {
-            var lines = new List<string>();
-            try
-            {
-                var lobby = SteamManager.instance.currentLobby;
-                string code = Code;
-                foreach (Friend member in lobby.Members)
-                {
-                    string name = member.Name;
-                    if (string.IsNullOrEmpty(name)) name = "player";
-                    if (name.Length > 20) name = name.Substring(0, 20);
-                    string tag;
-                    if (member.IsMe) tag = IsHost ? "you, host" : "you";
-                    else if (lobby.IsOwnedBy(member.Id)) tag = "host";
-                    else if (string.Equals(Normalize(lobby.GetMemberData(member, MemberKeyPass)), code, StringComparison.Ordinal)) tag = "in room";
-                    else if (member.IsFriend) tag = "friend";
-                    else tag = GuardEnabled ? "unverified - will be kicked" : "unverified";
-                    lines.Add(name + "  (" + tag + ")");
-                }
-            }
-            catch { }
-            return lines;
-        }
-
         // ---------------------------------------------------------------- codes
 
         internal static string GenerateCode()
         {
             var sb = new StringBuilder(CodeLength);
-            var bytes = new byte[CodeLength];
-            try
+            var one = new byte[1];
+            using (var rng = RandomNumberGenerator.Create())
             {
-                using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes);
+                // A byte past the last whole multiple of the alphabet is drawn again, or the first letters would come up more often.
+                int limit = 256 - 256 % Alphabet.Length;
+                while (sb.Length < CodeLength)
+                {
+                    rng.GetBytes(one);
+                    if (one[0] < limit) sb.Append(Alphabet[one[0] % Alphabet.Length]);
+                }
             }
-            catch
-            {
-                var r = new System.Random(Environment.TickCount);
-                r.NextBytes(bytes);
-            }
-            for (int i = 0; i < CodeLength; i++) sb.Append(Alphabet[bytes[i] % Alphabet.Length]);
             return sb.ToString();
         }
 
