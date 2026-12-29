@@ -148,7 +148,7 @@ namespace BoplLanFix
                 try
                 {
                     using (var md5 = MD5.Create())
-                    using (var f = File.OpenRead(info.Location))
+                    using (var f = File.OpenRead(ModList.FileOf(info.Location)))
                         hash = BitConverter.ToUInt32(md5.ComputeHash(f), 0);
                 }
                 catch { }

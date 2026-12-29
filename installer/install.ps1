@@ -112,12 +112,13 @@ function Game-Name($path) {
 
 function Install-Mod($game, $zip) { Expand-Archive -Path $zip -DestinationPath $game -Force }
 
-# True if the game has any BepInEx plugin DLL other than BoplFix.dll. Checked RECURSIVELY, so mods
+# True if the game has any BepInEx plugin DLL other than BoplFix.dll, also one that is
+# switched off (X.dll.disabled, see BoplFix's mods screen). Checked RECURSIVELY, so mods
 # installed in their own subfolder under plugins\ are detected and never wiped by accident.
 function Has-OtherMods($game) {
     $plugins = Join-Path $game 'BepInEx\plugins'
     if (-not (Test-Path $plugins)) { return $false }
-    $dlls = @(Get-ChildItem $plugins -Recurse -Filter '*.dll' -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'BoplFix.dll' })
+    $dlls = @(Get-ChildItem $plugins -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.dll(\.disabled)?$' -and $_.Name -notmatch '^BoplFix\.dll' })
     return ($dlls.Count -gt 0)
 }
 

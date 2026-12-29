@@ -7,8 +7,8 @@ fast **direct LAN / peer-to-peer** play and adds a few quality-of-life fixes.
 > causing a constant ~250 ms ping and rubber-banding. This mod makes the game connect **directly**, so a
 > LAN game drops back to ~1 ms. It also adds **rooms** to the online lobby (share a 6-character code and
 > play with anyone, no Steam friendship and no server needed), **corrects desyncs** (scores and positions that no
-> longer agree, usually because of another mod), and remembers your **keybindings** and **default powerups**
-> between launches.
+> longer agree, usually because of another mod), shows your **mods** in the main menu, where you can switch them on and off, and
+> remembers your **keybindings** and **default powerups** between launches.
 
 ---
 
@@ -19,11 +19,11 @@ fast **direct LAN / peer-to-peer** play and adds a few quality-of-life fixes.
 | **Direct LAN / P2P** | Restores direct (ICE) connections instead of relay-only, so peers on the same network connect directly (~1 ms instead of ~250 ms). The Steam relay stays as a fallback for normal internet play. |
 | **Rooms** | **Create Room** / **Join Room** buttons in the online lobby. Open a room, get a short share code; whoever types it joins you, without being on your Steam friends list and without any server. See [Rooms](#rooms). |
 | **Desync correction** | When the players' screens no longer agree (typically because of another mod), puts scores, positions, cooldowns and platforms right again, within a fraction of a second. Does nothing as long as everybody agrees. See [Desync correction](#desync-correction). |
+| **Mods screen** | A **mods** entry in the main menu: every installed mod with its version, and a switch to turn it on or off. The mods that are running are also listed in the bottom right corner. See [Mods screen](#mods-screen). |
 | **Different mods warning** | Says in the online lobby when another player doesn't have the same mods, or not the same version of one: the usual reason for a desync. |
 | **Keybinding memory** | Remembers your custom **keyboard/mouse** keybindings across launches (the game normally forgets them every time). |
 | **Default powerup memory** | Remembers your last chosen abilities/powerups and pre-selects them next launch. |
 | **In-game net overlay** | Press **F8** in an online match to show each peer's live ping and whether the connection is **DIRECT (LAN)** or via **RELAY** - so you can see the fix working. Also whether the match is in sync, and how often it was corrected. |
-| **"Mod loaded" badge** | A small `+ BoplFix` badge above the main-menu version number, so it's obvious the mod is active. |
 
 Everything is toggleable in the config file, and all logging is **off by default**.
 
@@ -94,6 +94,21 @@ client honours (the game's own kick button works the same way). It removes the a
 is the case that actually happens; it is not armour against someone who modified their game to ignore it.
 
 Both players need BoplFix installed. Steam invites keep working exactly as before while a room is open.
+
+---
+
+## Mods screen
+
+**mods** in the main menu (or a click on the list in the bottom right corner) shows every mod in `BepInEx\plugins`: its
+name, version, file, and whether it is running. It works with the mouse, the keyboard and a gamepad.
+
+- **Switching a mod on or off** counts from the next start of the game, because a running mod can't be taken out safely.
+  **Restart the game** does that at once.
+- **A mod that isn't running although it is on** says why: another mod it needs is missing or off, there is a second copy of
+  it, or it failed to start.
+- Switching off only renames the file, `SomeMod.dll` to `SomeMod.dll.disabled`, so it can be undone by hand too. Its
+  settings stay.
+- Online, every player needs the same mods. The game's own **Find Players** wants no mods at all.
 
 ---
 
@@ -181,7 +196,7 @@ requests administrator rights (UAC). Close the game first if it's open.
 1. Close Bopl Battle.
 2. Open the game folder: in Steam, right-click **Bopl Battle -> Manage -> Browse local files**
    (the folder containing `BoplBattle.exe`).
-3. Extract everything from **`BoplFix-v1.2.0.zip`** into that folder. When done, `winhttp.dll` and a
+3. Extract everything from **`BoplFix-v1.3.0.zip`** into that folder. When done, `winhttp.dll` and a
    `BepInEx` folder sit next to `BoplBattle.exe`.
 4. Launch the game once. Done.
 
@@ -234,10 +249,9 @@ WarnDifferentMods = true      # say in the lobby when somebody has other mods, o
 SaveKeybindings = true        # remember keyboard/mouse binds
 SaveDefaultPowerups = true    # remember chosen abilities
 
-[Badge]
-ShowBadge = true              # "+ BoplFix" badge above the main-menu version number
-BadgeSizePercent = 24         # badge size as a % of the version number
-BadgeColorHex = 1B5E20        # badge colour (hex RGB, no '#'); e.g. 0A4DA0 blue, B5530A orange
+[Mods]
+MenuEntry = true              # "mods" in the main menu
+ListInCorner = true           # the mods that are running, in the bottom right corner of the main menu
 
 [Diagnostics]
 ShowNetOverlay = false        # in-game ping + DIRECT/RELAY + sync overlay; press F8 in a match to toggle
@@ -316,10 +330,13 @@ The mod targets `netstandard2.1` and references BepInEx, 0Harmony, and the game'
   haven't rebound this session.
 - **Powerups** - The chosen ability index is saved (`SelectAbility.UpdatePlayerInit`) and pre-selected
   when a player freshly joins character-select (`CharacterSelectBox.OnEnterSelect`).
-- **Overlay / badge** - The overlay reads each peer's `Connection.DetailedStatus()` to classify the route
-  (a "data center" line = RELAY; a private IP = DIRECT/LAN). The badge is a standalone text element placed
-  relative to the rendered version number in a postfix on `printText.Awake` (it never modifies the version
-  label, and runs *after* `Constants.version` is captured, so lobby version-matching is untouched).
+- **Mods screen** - `ModList` reads names and versions from the files with Mono.Cecil, without running anything of a mod
+  that is off, and compares them with what BepInEx loaded. The menu entry is a clone of the game's *Settings* button, added
+  in a postfix on `MainMenu.Awake`, before the menu reads its items. For a restart the game starts itself again while it
+  quits; the new one waits for the old one to be gone. The game's version label is never touched, because the lobby compares
+  it between players.
+- **Overlay** - It reads each peer's `Connection.DetailedStatus()` to classify the route
+  (a "data center" line = RELAY; a private IP = DIRECT/LAN).
 
 Per-frame work (overlay, F8, route logging) is driven from a Harmony hook on `SteamManager.Update`,
 because this game never ticks a BepInEx plugin's own `Update()`/`OnGUI()`. The LAN-fix patch is applied
@@ -329,7 +346,8 @@ first and in isolation, so a failure in any other patch can never disable it.
 
 ## Compatibility & safety
 
-- Does not modify any game files; it's a standard BepInEx plugin. (It does copy Valve's own
+- Does not modify any game files; it's a standard BepInEx plugin. The mods screen only renames files in `BepInEx\plugins`,
+  and only when you use a switch. (It does copy Valve's own
   `steamwebrtc64.dll` into the game folder to enable direct connections.)
 - The LAN fix only changes how packets are *routed*, not their contents - safe for the deterministic
   lockstep netcode (no desyncs).

@@ -17,6 +17,6 @@
   <ItemGroup>
     <Reference Include="$(BepInExCore)\BepInEx.dll;$(BepInExCore)\0Harmony.dll" Private="false" />
     <Reference Include="$(ManagedDir)\Assembly-CSharp.dll;$(ManagedDir)\Facepunch.Steamworks.Win64.dll" Private="false" />
-    <Reference Include="$(ManagedDir)\UnityEngine.dll;$(ManagedDir)\UnityEngine.CoreModule.dll;$(ManagedDir)\UnityEngine.AudioModule.dll;$(ManagedDir)\UnityEngine.UI.dll;$(ManagedDir)\UnityEngine.UIModule.dll;$(ManagedDir)\UnityEngine.ImageConversionModule.dll;$(ManagedDir)\Unity.InputSystem.dll;$(ManagedDir)\Unity.Mathematics.dll" Private="false" />
+    <Reference Include="$(ManagedDir)\UnityEngine.dll;$(ManagedDir)\UnityEngine.CoreModule.dll;$(ManagedDir)\UnityEngine.AudioModule.dll;$(ManagedDir)\UnityEngine.UI.dll;$(ManagedDir)\UnityEngine.UIModule.dll;$(ManagedDir)\UnityEngine.ImageConversionModule.dll;$(ManagedDir)\Unity.InputSystem.dll;$(ManagedDir)\Unity.TextMeshPro.dll;$(ManagedDir)\Unity.Mathematics.dll" Private="false" />
   </ItemGroup>
 </Project>

@@ -12,7 +12,7 @@ relay (~250 ms).
 > for a quick test).
 
 ### Install (BOTH PCs)
-- **Easiest:** extract `BoplFix-v1.2.0.zip` into the game folder (the one with `BoplBattle.exe`).
+- **Easiest:** extract `BoplFix-v1.3.0.zip` into the game folder (the one with `BoplBattle.exe`).
   Right-click *Bopl Battle -> Manage -> Browse local files* to find it. Launch once.
 - **If you already have BepInEx:** drop `BoplFix.dll` into `BepInEx\plugins\`.
 
@@ -120,3 +120,12 @@ can disturb one of them on purpose (`--fault move,score,kill,platform,drift,spee
 
 **With 2 PCs:** press **F8** in an online match. `sync: OK` means that the two agree. With a different version of another mod
 on each PC, the lobby shows a warning, and the overlay counts the corrections.
+
+---
+
+## F) Mods screen (1 PC)
+
+1. The main menu has a **mods** entry, and the bottom right corner lists the mods that are running.
+2. Open it, switch a mod off (not BoplFix, which stays on), and click **restart the game**: the game closes and comes back,
+   and the mod is "off" in the corner.
+3. Switch it on again the same way.

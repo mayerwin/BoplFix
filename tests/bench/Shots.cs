@@ -10,17 +10,49 @@ namespace BoplBench
     {
         private static int _n;
 
-        internal static IEnumerator Take(string where)
+        internal static IEnumerator Take(string where, float wait = 3f)
         {
             if (Array.IndexOf(Env.Shots.Split(','), where) < 0) yield break;
-            float t = Time.realtimeSinceStartup + 3f;
+            float t = Time.realtimeSinceStartup + wait;
             while (Time.realtimeSinceStartup < t) yield return null;
-            Snap(where + "-" + Env.Index + "-" + _n++);
+            string name = where + "-" + Env.Index + "-" + _n++;
+            if (Environment.GetEnvironmentVariable("BENCH_UI") == "1") File.WriteAllText(Path.Combine(Env.OutDir, name + ".log"), Tree());
+            Snap(name);
+        }
+
+        /// <summary>BENCH_UI=1: every UI object on the screen, with its place in screen pixels, next to the picture.</summary>
+        private static string Tree()
+        {
+            var sb = new System.Text.StringBuilder();
+            void Walk(Transform t, int depth)
+            {
+                if (t is RectTransform rt)
+                {
+                    var c = new Vector3[4];
+                    rt.GetWorldCorners(c);
+                    var text = t.GetComponent<TMPro.TMP_Text>();
+                    var image = t.GetComponent<UnityEngine.UI.Image>();
+                    sb.Append(' ', depth * 2).Append(t.gameObject.activeInHierarchy ? "" : "(off) ").Append(t.name)
+                      .Append($"  pos {rt.anchoredPosition} size {rt.sizeDelta} anchors {rt.anchorMin}{rt.anchorMax} pivot {rt.pivot} scale {rt.localScale.x:0.##} world {c[0].x:0.##},{c[0].y:0.##}..{c[2].x:0.##},{c[2].y:0.##}");
+                    if (text != null) sb.Append($" text '{text.text.Replace("\n", "|")}' {text.fontSize:0.#} {text.font?.name} #{ColorUtility.ToHtmlStringRGBA(text.color)}");
+                    if (image != null) sb.Append($" image {image.sprite?.name} {image.type} #{ColorUtility.ToHtmlStringRGBA(image.color)}");
+                    foreach (var m in t.GetComponents<MonoBehaviour>()) sb.Append(" [" + m.GetType().Name + "]");
+                    sb.Append('\n');
+                }
+                foreach (Transform child in t) Walk(child, depth + 1);
+            }
+            foreach (var canvas in UnityEngine.Object.FindObjectsOfType<Canvas>())
+                if (canvas.isRootCanvas)
+                {
+                    sb.Append($"CANVAS {canvas.name} {canvas.renderMode} order {canvas.sortingOrder} layer {canvas.gameObject.layer} pixels {canvas.pixelRect} scale {canvas.scaleFactor} {string.Join(",", Array.ConvertAll(canvas.GetComponents<Component>(), x => x.GetType().Name))}\n");
+                    Walk(canvas.transform, 1);
+                }
+            return sb.ToString();
         }
 
         internal static void Snap(string name)
         {
-            const int W = 1920, H = 1080;
+            int W = Screen.width, H = Screen.height;
             var rt = new RenderTexture(W, H, 24);
             var cam = Camera.main;
             if (cam == null) { BenchPlugin.Log.LogWarning("BENCH: no camera for " + name); return; }

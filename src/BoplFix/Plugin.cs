@@ -31,7 +31,7 @@ namespace BoplLanFix
     {
         public const string Guid = "com.boplfix";
         public const string Name = "Bopl Battle Fixes";
-        public const string Version = "1.2.0";
+        public const string Version = "1.3.0";
 
         // Steam config value ids (from steamnetworkingtypes.h). Facepunch's bundled
         // NetConfig enum doesn't include these, so we use the raw ids via reflection.
@@ -59,17 +59,11 @@ namespace BoplLanFix
         private ConfigEntry<bool> _roomGuard;
         private ConfigEntry<bool> _fixDesyncs;
         private ConfigEntry<bool> _warnDifferentMods;
-        private ConfigEntry<bool> _showBadge;
-        private ConfigEntry<int> _badgeSizePercent;
-        private ConfigEntry<string> _badgeColorHex;
+        private ConfigEntry<bool> _modsEntry;
+        private ConfigEntry<bool> _modsCorner;
 
         private static bool _configApplied;
         private float _statusTimer;
-
-        // Read by the badge Harmony patch.
-        internal static bool ShowBadge = true;
-        internal static int BadgeSizePercent = 24;
-        internal static string BadgeColorHex = "1B5E20";
 
         // Rooms (share-code online play).
         internal static bool RoomsEnabled = true;
@@ -86,6 +80,8 @@ namespace BoplLanFix
         {
             Instance = this;
             Log = Logger;
+            Restart.WaitForTheOldOne();
+            ModList.RememberStart();
 
             // THE LAN FIX, PART 0: make sure Steam's ICE/NAT-traversal engine is even loadable.
             EnsureWebRtcDll();
@@ -142,15 +138,12 @@ namespace BoplLanFix
             _warnDifferentMods = Config.Bind("Sync", "WarnDifferentMods", true,
                 "Say so in the online lobby when another player doesn't have the same mods, or not the same version of one.");
 
-            _showBadge = Config.Bind("Badge", "ShowBadge", true,
-                "Show the '+ BoplFix' badge under the main-menu version number.");
-            _badgeSizePercent = Config.Bind("Badge", "BadgeSizePercent", 24,
-                "Badge text size as a percentage of the version number's size (smaller fits more text). 18-40 is sensible.");
-            _badgeColorHex = Config.Bind("Badge", "BadgeColorHex", "1B5E20",
-                "Badge text colour as a hex RGB string without '#'. Examples: 1B5E20 dark green, 0A4DA0 blue, B5530A orange, 222222 near-black.");
-            ShowBadge = _showBadge.Value;
-            BadgeSizePercent = Mathf.Clamp(_badgeSizePercent.Value, 5, 100);
-            BadgeColorHex = SanitizeHex(_badgeColorHex.Value);
+            _modsEntry = Config.Bind("Mods", "MenuEntry", true,
+                "'mods' in the main menu: see the installed mods, and switch them on and off.");
+            _modsCorner = Config.Bind("Mods", "ListInCorner", true,
+                "Show the mods that are running, with their versions, in the bottom right corner of the main menu.");
+            ModsMenu.EntryEnabled = _modsEntry.Value;
+            ModsMenu.CornerEnabled = _modsCorner.Value;
 
             RoomsEnabled = _rooms.Value;
             RoomManager.GuardEnabled = _roomGuard.Value;
@@ -172,8 +165,9 @@ namespace BoplLanFix
             TryPatch(harmony, typeof(SelectAbility_UpdatePlayerInit_Patch),  _saveDefaultPowerups.Value);
             TryPatch(harmony, typeof(CharacterSelectBox_OnEnterSelect_Patch), _saveDefaultPowerups.Value);
 
-            // Cosmetic: "+ BoplFix" badge under the main-menu version number.
-            TryPatch(harmony, typeof(PrintText_Version_Patch), enabled: true);
+            // The mods in the main menu: an entry with a table to switch them, and a list in the corner.
+            TryPatch(harmony, typeof(ModsMenu), _modsEntry.Value || _modsCorner.Value);
+            TryPatch(harmony, typeof(NoSecondBadge), _modsCorner.Value);
 
             // Rooms: the buttons in the online lobby, plus two guards - stop a matchmaking sweep from
             // dragging our room into someone else's lobby, and stop Find Players from dismantling an
@@ -213,18 +207,6 @@ namespace BoplLanFix
                 return true;
             }
             catch (Exception e) { Log.LogError($"Failed to apply optional patch {patchClass.Name} (LAN fix unaffected): " + e); return false; }
-        }
-
-        private static string SanitizeHex(string hex)
-        {
-            if (string.IsNullOrWhiteSpace(hex)) return "1B5E20";
-            hex = hex.Trim().TrimStart('#');
-            return Regex.IsMatch(hex, "^[0-9A-Fa-f]{6}$") ? hex : "1B5E20";
-        }
-
-        internal static Color BadgeColor()
-        {
-            return ColorUtility.TryParseHtmlString("#" + BadgeColorHex, out var c) ? c : new Color(0.106f, 0.369f, 0.125f);
         }
 
         // ---- THE LAN FIX, PART 0: ensure Steam's ICE engine (steamwebrtc64.dll) is loadable ----

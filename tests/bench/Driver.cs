@@ -81,6 +81,8 @@ namespace BoplBench
             foreach (var c in mgr.connectedPlayers.ToArray()) c.OnConnected(default(ConnectionInfo));
 
             if (Env.Shots.Contains("menu")) yield return Shots.Take("menu");
+            yield return Clicks.Do("menu");
+            if (Env.Shots == "menu") { _quitting = true; StartCoroutine(Quit()); yield break; }   // nothing but the main menu
             if (Env.Shots.Contains("local"))
             {
                 SceneManager.LoadScene("CharacterSelect");
@@ -208,7 +210,10 @@ namespace BoplBench
         };
     }
 
-    /// <summary>BENCH_CLICKS="lobby:name of a UI object*times;results:...": the mouse goes there and clicks, as a player would ("_" stands for a space).</summary>
+    /// <summary>
+    /// BENCH_CLICKS="lobby:name of a UI object*times;results:...": the mouse goes there and clicks, as a player would ("_" stands for a space).
+    /// Also "menu:over_name" (only point at it), "menu:key_downArrow*2" (press a key), "menu:shot" (take a picture), "menu:wait*2" (seconds).
+    /// </summary>
     internal static class Clicks
     {
         private static readonly string Env = Environment.GetEnvironmentVariable("BENCH_CLICKS") ?? "";
@@ -216,18 +221,41 @@ namespace BoplBench
 
         internal static IEnumerator Do(string where)
         {
+            // Once: a game that was started again by a click in this one only takes its pictures.
+            string done = System.IO.Path.Combine(Environment.GetEnvironmentVariable("BENCH_OUT") ?? ".", "clicked");
+            if (where == "menu" && Any)
+            {
+                if (System.IO.File.Exists(done)) yield break;
+                System.IO.File.WriteAllText(done, "");
+            }
             foreach (string item in Env.Split(';'))
             {
                 if (!item.StartsWith(where + ":")) continue;
                 string[] w = item.Substring(where.Length + 1).Replace('_', ' ').Split('*');
                 for (int n = w.Length > 1 ? int.Parse(w[1]) : 1; n > 0; n--)
                 {
+                    if (w[0] == "shot") { yield return Shots.Take(where, 0.7f); continue; }
+                    if (w[0] == "wait") { float t = Time.realtimeSinceStartup + 1f; while (Time.realtimeSinceStartup < t) yield return null; continue; }
+                    if (w[0].StartsWith("key "))
+                    {
+                        var key = (Key)Enum.Parse(typeof(Key), w[0].Substring(4), true);
+                        InputSystem.QueueStateEvent(Keyboard.current, new UnityEngine.InputSystem.LowLevel.KeyboardState(key));
+                        yield return null; yield return null;
+                        InputSystem.QueueStateEvent(Keyboard.current, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+                        yield return null; yield return null;
+                        continue;
+                    }
+                    bool over = w[0].StartsWith("over ");
+                    if (over) w[0] = w[0].Substring(5);
                     var go = GameObject.Find(w[0]);
                     if (go == null) { StateLog.Line("G no UI object " + w[0]); yield break; }
                     var corners = new Vector3[4];
                     ((RectTransform)go.transform).GetWorldCorners(corners);
                     Vector2 at = (corners[0] + corners[2]) / 2f;
-                    foreach (bool down in new[] { false, true, false })
+                    var canvas = go.GetComponentInParent<Canvas>().rootCanvas;
+                    if (canvas.renderMode == RenderMode.ScreenSpaceCamera) at = canvas.worldCamera.WorldToScreenPoint((corners[0] + corners[2]) / 2f);
+                    StateLog.Line($"G {(over ? "over" : "click")} {w[0]} at {at} of {Screen.width}x{Screen.height}");
+                    foreach (bool down in over ? new[] { false } : new[] { false, true, false })
                     {
                         var state = new UnityEngine.InputSystem.LowLevel.MouseState { position = at };
                         InputSystem.QueueStateEvent(Mouse.current, state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, down));

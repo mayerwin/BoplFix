@@ -25,10 +25,12 @@ ap.add_argument("--latency", type=int, default=15)
 ap.add_argument("--jitter", type=int, default=0)
 ap.add_argument("--fault", default="")
 ap.add_argument("--shots", default="")
+ap.add_argument("--size", default="1920x1080", help="of the window, with --shots")
 ap.add_argument("--every", type=int, default=15)
 ap.add_argument("--timeout", type=int, default=100)
 ap.add_argument("--env", action="append", default=[], help="NAME=VALUE for every peer, NAME@1=VALUE for one")
 ap.add_argument("--cfg", action="append", default=[], help="file.cfg:Section:Key=Value[@peer]")
+ap.add_argument("--keep", action="store_true", help="start with the mods and settings the last run in this slot left behind")
 ap.add_argument("--quiet", action="store_true")
 a, extra = ap.parse_known_args()
 mods = {i: a.mods for i in range(a.peers)}
@@ -44,15 +46,16 @@ procs, homes = [], []
 for i in range(a.peers):
     # Instances are kept and reused: Windows scans a new .exe path for up to a minute before letting it run.
     d = Path(a.work) / "instances" / f"s{a.slot}p{i}"
-    if not (d / "BoplBattle.exe").exists():
-        (d / "BepInEx").mkdir(parents=True)
-        for j in ("BoplBattle_Data", "MonoBleedingEdge", "BepInEx/core"): _winapi.CreateJunction(str(game / j), str(d / j))
-        for f in ("BoplBattle.exe", "UnityPlayer.dll", "winhttp.dll", "doorstop_config.ini"): shutil.copy(game / f, d / f)
-    for x in ("plugins", "config"):
+    (d / "BepInEx").mkdir(parents=True, exist_ok=True)
+    for j in ("BoplBattle_Data", "MonoBleedingEdge", "BepInEx/core"):   # a cleanup of the temp folder may have taken them
+        if not (d / j).exists(): _winapi.CreateJunction(str(game / j), str(d / j))
+    for f in ("BoplBattle.exe", "UnityPlayer.dll", "winhttp.dll", "doorstop_config.ini"):
+        if not (d / f).exists(): shutil.copy(game / f, d / f)
+    for x in ("plugins", "config") if not a.keep else ():
         shutil.rmtree(d / "BepInEx" / x, ignore_errors=True); (d / "BepInEx" / x).mkdir()
-    for x in [*d.glob("*.log"), *d.glob("*.png"), *(d / "BepInEx").glob("*.log")]: x.unlink()
+    for x in [*d.glob("*.log"), *d.glob("*.png"), *(d / "BepInEx").glob("*.log"), *d.glob("clicked")]: x.unlink()
     homes.append(d)
-    for f in [a.bench] + [m for m in mods[i].split(",") if m]:
+    for f in [a.bench] + [m for m in mods[i].split(",") if m] if not a.keep else ():
         if Path(f).is_dir(): shutil.copytree(f, d / "BepInEx/plugins", dirs_exist_ok=True)
         else: shutil.copy(f, d / "BepInEx/plugins")
     cfgs = {}
@@ -71,7 +74,7 @@ for i in range(a.peers):
         k, v = e.split("=", 1); k, _, peer = k.partition("@")
         if not peer or int(peer) == i: env[k] = v
     args = [str(d / "BoplBattle.exe"), "-batchmode", "-logFile", str(d / "unity.log")]
-    args += ["-screen-width", "1920", "-screen-height", "1080", "-screen-fullscreen", "0"] if a.shots else ["-nographics"]
+    args += ["-screen-width", a.size.split("x")[0], "-screen-height", a.size.split("x")[1], "-screen-fullscreen", "0"] if a.shots else ["-nographics"]
     procs.append(subprocess.Popen(args, cwd=d, env=env))
     # Gentle on the PC: a few cores each. (Starting it at a lower priority makes the game hang before its first log line.)
     n = 5 if a.peers <= 2 else 3
