@@ -32,6 +32,7 @@ namespace BoplBench
 
         private static int Int(string n, int d) => int.TryParse(Environment.GetEnvironmentVariable(n), out int v) ? v : d;
         private static string Str(string n, string d) => Environment.GetEnvironmentVariable(n) ?? d;
+        public static string NameOf(int i) { var n = Str("BENCH_NAMES", "").Split(','); return i < n.Length && n[i] != "" ? n[i] : "Peer" + i; }
         public static ulong SteamIdOf(int i) => 76561198000000001UL + (ulong)i;
         public const ulong LobbyId = 109775240000000001UL;
     }

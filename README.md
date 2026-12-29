@@ -10,6 +10,8 @@ fast **direct LAN / peer-to-peer** play and adds a few quality-of-life fixes.
 > longer agree, usually because of another mod), shows your **mods** in the main menu, where you can switch them on and off, and
 > remembers your **keybindings** and **default powerups** between launches.
 
+![The mods screen: every mod with a switch, its version and its state](docs/screenshots/mods-screen.jpg)
+
 ---
 
 ## Features
@@ -44,6 +46,8 @@ moment. There is no way to say *"play with this specific person"* unless they ar
 Rooms are that missing third option, with **no server anywhere** and nothing to sign up for.
 
 The buttons live in the online lobby (**Play -> Play Online**), right under **Find Players**:
+
+![An open room: its code on the banner, two players have joined](docs/screenshots/room.jpg)
 
 **Host:** click **Create Room**. The *Find Players* banner becomes **ROOM KJT-DEK**, the code is already
 on your clipboard, and an **Exit Room** button appears. Send the code to whoever you want to play with;
@@ -102,6 +106,8 @@ Both players need BoplFix installed. Steam invites keep working exactly as befor
 **mods** in the main menu (or a click on the list in the bottom right corner) shows every mod in `BepInEx\plugins`: its
 name, version, file, and whether it is running. It works with the mouse, the keyboard and a gamepad.
 
+![The main menu with its mods entry, and the list of running mods in the corner](docs/screenshots/main-menu.jpg)
+
 - **Switching a mod on or off** counts from the next start of the game, because a running mod can't be taken out safely.
   **Restart the game** does that at once.
 - **A mod that isn't running although it is on** says why: another mod it needs is missing or off, there is a second copy of
@@ -134,6 +140,8 @@ waits. If the other mod keeps disturbing the match, the corrections go on for as
 What it can't do: objects made by another mod (its bullets, its effects) aren't part of the picture, only what they do to
 players and platforms. The real cure is the same version of the same mods on every PC, and that is what the **warning in
 the lobby** is for.
+
+![The lobby warns: two players don't have the same mods](docs/screenshots/different-mods.jpg)
 
 The host needs BoplFix, and so does every player to be corrected. A player without it plays on as before.
 
@@ -360,4 +368,5 @@ first and in isolation, so a failure in any other patch can never disable it.
 ## Disclaimer
 
 Unofficial and not affiliated with or endorsed by the developer of Bopl Battle. Provided as-is under
-the MIT License (see [LICENSE](LICENSE)). It only contains original mod code - no game assets.
+the MIT License (see [LICENSE](LICENSE)). It only contains original mod code - no game files. The pictures show the game with
+the mod; the other mods and the player names in them are examples.

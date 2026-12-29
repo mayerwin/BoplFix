@@ -31,7 +31,7 @@ Peer 0 owns the lobby.
 | `--fast` | no waiting on the screens between rounds |
 | `--fault move,score,kill,platform,drift,speed,rng` | disturb peer 1's match, as a bad mod would |
 | `--cfg file.cfg:Section:Key=Value[@peer]` | a setting of a mod |
-| `--shots menu,local,lobby,results` | take pictures of those screens (only `menu`: the run ends there) |
+| `--shots menu,local,lobby,match,results` | take pictures of those screens (only `menu`: the run ends there) |
 | `--size 1600x1000` | of the window, with `--shots` |
 | `--keep` | start with the mods and settings the last run in that slot left behind |
 | `--slot 1` | a second run at the same time |
@@ -44,6 +44,8 @@ Peer 0 owns the lobby.
 | `BENCH_STATIC=Type:Member=value;...` | set a static field or property of a mod |
 | `BENCH_CLICKS=lobby:more_speed*2;results:reset` | click UI objects by name, with the mouse (`_` is a space) |
 | `BENCH_CLICKS=menu:Mods;menu:wait*2;menu:key_downArrow;menu:over_mods_back;menu:shot` | also waits (seconds), presses keys, only points at something, takes a picture |
+| `BENCH_TICKS=210,300` | when in each round `--shots match` takes its pictures |
+| `BENCH_NAMES=Blobby,Goo` | names of the players |
 | `BENCH_UI=1` | writes the tree of UI objects next to every picture |
 | `BENCH_DUMP=round:from:to` | write everything down between two ticks of a round (round 0: all) |
 

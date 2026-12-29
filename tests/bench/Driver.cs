@@ -71,11 +71,12 @@ namespace BoplBench
         {
             while (SteamManager.instance == null || !Net.Ready || Settings.Get() == null) yield return null;
             yield return RealWait(2f);
+            Shots.HideBench(BenchPlugin.H);
             var mgr = SteamManager.instance;
             for (int i = 0; i < Env.Peers; i++)
             {
                 if (i == Env.Index) continue;
-                var c = new SteamConnection { Connection = (uint)(i + 1), steamName = "Peer" + i, id = Env.SteamIdOf(i) };
+                var c = new SteamConnection { Connection = (uint)(i + 1), steamName = Env.NameOf(i), id = Env.SteamIdOf(i) };
                 mgr.connectedPlayers.Add(c);
             }
             foreach (var c in mgr.connectedPlayers.ToArray()) c.OnConnected(default(ConnectionInfo));
@@ -96,6 +97,7 @@ namespace BoplBench
             yield return Shots.Take("lobby");
             CharacterSelectHandler_online.localPlayerInit = MakeInit(Env.Index);
             StartCoroutine(Watch());
+            StartCoroutine(Shots.Match(() => Round));
             yield return Clicks.Do("lobby");
             if (Env.Index != 0) { StartCoroutine(GuestClicks()); yield break; }
             if (Clicks.Any) yield return RealWait(2f);
@@ -136,6 +138,7 @@ namespace BoplBench
                 yield return RealWait(4f);
                 if (GameSessionHandler.GameIsPaused || Updater.SimulationTicks != last) continue;
                 var host = SteamManager.instance.networkClient;
+                if (host == null || Round == 0) continue;     // still in the lobby
                 var t = Traverse.Create(host);
                 StateLog.Line($"H stuck at tick {last}: scene {SceneManager.GetActiveScene().name}, level {Host.level}, me {t.Field("localPlayerId").GetValue()}, initialized {t.Field("hasBeenInitialized").GetValue()}, synced {t.Field("allClientsSynced").GetValue()}, buffer {t.Field("InputBuffer").Property("Count").GetValue()}, sent {host.inputPacketsSent}");
                 foreach (var c in t.Field("clients").GetValue<System.Collections.Generic.List<Client>>())

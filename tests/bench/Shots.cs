@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using HarmonyLib;
 using UnityEngine;
 
 namespace BoplBench
@@ -19,6 +20,42 @@ namespace BoplBench
             if (Environment.GetEnvironmentVariable("BENCH_UI") == "1") File.WriteAllText(Path.Combine(Env.OutDir, name + ".log"), Tree());
             Snap(name);
         }
+
+        /// <summary>"match": during the rounds, at the ticks in BENCH_TICKS ("120,300").</summary>
+        internal static IEnumerator Match(Func<int> round)
+        {
+            if (Env.Index != 0 || Array.IndexOf(Env.Shots.Split(','), "match") < 0) yield break;
+            int[] at = Array.ConvertAll((Environment.GetEnvironmentVariable("BENCH_TICKS") ?? "120,300").Split(','), int.Parse);
+            for (long last = 0; ; )
+            {
+                yield return null;
+                long now = Updater.SimulationTicks;
+                foreach (int t in at) if (last < t && now >= t) Snap($"match-{round()}-{t}");
+                last = now;
+            }
+        }
+
+        /// <summary>For pictures of the mods as players have them: no trace of this bench in BoplFix's list, and in a room the number of peers.</summary>
+        internal static void HideBench(Harmony h)
+        {
+            if (Env.Shots == "") return;
+            var read = AccessTools.Method("BoplLanFix.ModList:Read");
+            if (read != null) h.Patch(read, postfix: new HarmonyMethod(typeof(Shots), nameof(NotInList)));
+            var count = AccessTools.Method("BoplLanFix.RoomManager:MemberCount");
+            if (count != null) h.Patch(count, prefix: new HarmonyMethod(typeof(Shots), nameof(PeersInRoom)));
+            if (read == null) return;
+            read.Invoke(null, null);
+            AccessTools.Method("BoplLanFix.ModsCorner:Refresh")?.Invoke(null, null);
+        }
+
+        private static void NotInList()
+        {
+            var all = (IList)AccessTools.Property(AccessTools.TypeByName("BoplLanFix.ModList"), "All").GetValue(null);
+            for (int i = all.Count - 1; i >= 0; i--)
+                if (((string)AccessTools.Field(all[i].GetType(), "Path").GetValue(all[i])).EndsWith("BoplBench.dll")) all.RemoveAt(i);
+        }
+
+        private static bool PeersInRoom(ref int __result) { __result = Env.Peers; return false; }
 
         /// <summary>BENCH_UI=1: every UI object on the screen, with its place in screen pixels, next to the picture.</summary>
         private static string Tree()
@@ -56,6 +93,9 @@ namespace BoplBench
             var rt = new RenderTexture(W, H, 24);
             var cam = Camera.main;
             if (cam == null) { BenchPlugin.Log.LogWarning("BENCH: no camera for " + name); return; }
+            // Without Steam there are no avatars, only white squares.
+            foreach (var b in UnityEngine.Object.FindObjectsOfType<SteamFrameButton>())
+                (b.GetComponent<CanvasGroup>() ?? b.gameObject.AddComponent<CanvasGroup>()).alpha = 0f;
             var canvases = UnityEngine.Object.FindObjectsOfType<Canvas>();
             var saved = new (Canvas c, RenderMode m, Camera w, float d)[canvases.Length];
             for (int i = 0; i < canvases.Length; i++)
